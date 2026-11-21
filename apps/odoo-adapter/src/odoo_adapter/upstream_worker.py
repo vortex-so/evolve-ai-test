@@ -19,7 +19,11 @@ def _patch_upstream() -> None:
     def request_without_redirects(
         self: Any, host: Any, handler: str, request_body: Any, verbose: bool = False
     ) -> Any:
-        return xmlrpc.client.Transport.request(self, host, handler, request_body, verbose)
+        # Transport.request silently replays disconnected requests, even with
+        # ODOO_MCP_RETRY_ATTEMPTS=0. A mutation may already have committed.
+        # Keep RedirectTransport.make_connection (including HTTPS), but bypass
+        # both its redirect loop and the stdlib's automatic retry loop.
+        return xmlrpc.client.Transport.single_request(self, host, handler, request_body, verbose)
 
     OdooClient._connect_xmlrpc = checked_connect
     RedirectTransport.request = request_without_redirects
