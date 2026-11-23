@@ -1,5 +1,11 @@
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
+export function toMcpCapability(server: string | null): string | null {
+  // Code Mode calls the native route internally, so a Code-only profile must
+  // retain native Odoo authorization. Both routes expose the same capability.
+  return server === "odoo-code" ? "odoo" : server;
+}
+
 export function parseGatewayMcpUrl(publicOrigin: string, rawUrl: string): string | null {
   let canonicalOrigin: string;
   let parsed: URL;

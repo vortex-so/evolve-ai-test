@@ -1,5 +1,5 @@
 import { validateBootstrapConfig } from "@vortex/schema";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { verifyMcpToken } from "../src/lib/mcp-token";
 import {
   readJson,
@@ -71,6 +71,30 @@ async function bootstrap(
 }
 
 describe("bootstrap MCP credential injection", () => {
+  it("changes only the MCP URL when a native-only profile selects code mode", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+    try {
+    const entry = { name: "odoo", transport: "http", url: `${TEST_PUBLIC_ORIGIN}/mcp/odoo` };
+    const native = await bootstrap(undefined, undefined, 3, [entry]);
+    const code = await bootstrap(undefined, undefined, 3, [{ ...entry, url: `${entry.url}-code` }]);
+    const nativeBody = await readJson(native.response) as Record<string, unknown>;
+    const codeBody = await readJson(code.response) as Record<string, unknown>;
+    expect(native.response.status).toBe(200);
+    expect(code.response.status).toBe(200);
+    const servers = codeBody.managedMcpServers as Array<{ url: string; headers: Record<string, string> }>;
+    expect(servers).toHaveLength(1);
+    expect(servers[0]?.url).toBe(`${TEST_PUBLIC_ORIGIN}/mcp/odoo-code`);
+    await expect(verifyMcpToken(MCP_SECRET, servers[0]!.headers.Authorization!.slice(7)))
+      .resolves.toEqual({ userId: "plain-user-id", version: 3 });
+    expect({ ...codeBody, managedMcpServers: nativeBody.managedMcpServers }).toEqual(nativeBody);
+    expect(servers[0]?.headers).toEqual(
+      (nativeBody.managedMcpServers as Array<{ headers: unknown }>)[0]?.headers,
+    );
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it("injects a stable per-user token into gateway entries only and stays schema-valid", async () => {
     const first = await bootstrap();
     const firstBody = (await readJson(first.response)) as {

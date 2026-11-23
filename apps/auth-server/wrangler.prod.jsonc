@@ -24,6 +24,9 @@
     "PRODUCT_NAME": "Vortex Auth",
     "PRODUCT_URL": "https://auth.internal.vortex.so"
   },
+  "services": [
+    { "binding": "ODOO_CODE_MODE", "service": "vortex-odoo-code-mode-staging" }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

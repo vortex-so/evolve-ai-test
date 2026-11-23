@@ -417,7 +417,7 @@ describe("MCP gateway", () => {
     })).resolves.toMatchObject({ sub: USER.user.id, connectionId: "conn-1", version: 4, purpose: "mcp", server: "odoo" });
   });
 
-  it("routes logical Odoo through the configured production alias while JWT claims remain logical", async () => {
+  it.each(["odoo", "odoo-code"])("routes native Odoo with a %s-only profile through the configured production alias", async (profileServer) => {
     const { privateKey, publicKey } = await generateByokTestKeys();
     const litellmSealed = await encryptSecret("test-secret-test-secret-test-secret", `mcp:${USER.user.id}`, USER_KEY);
     const requests: Request[] = [];
@@ -440,7 +440,7 @@ describe("MCP gateway", () => {
         { match: /SELECT version FROM mcp_token_version/i, first: null },
         { match: /SELECT id, email FROM "user" WHERE id = \?/i, first: { id: USER.user.id, email: USER.user.email } },
         entitledPlan(),
-        ...profilePlans([{ name: "odoo", transport: "http", url: `${TEST_PUBLIC_ORIGIN}/mcp/odoo` }]),
+        ...profilePlans([{ name: "odoo", transport: "http", url: `${TEST_PUBLIC_ORIGIN}/mcp/${profileServer}` }]),
         { match: /SELECT \* FROM byok_connection WHERE user_id/i, first: {
           id: "conn-prod", user_id: USER.user.id, enabled: 1, version: 8, tested_version: 8,
           test_status: "ok", policy_json: JSON.stringify(NATIVE_ODOO_POLICY), deleted_at: null,

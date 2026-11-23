@@ -1,6 +1,6 @@
 import type { OdooApprovalItem, OdooConnectionMetadata, OdooPolicy } from "@vortex/schema";
 import { getActiveAdminStatus } from "../lib/entitlement";
-import { parseGatewayMcpUrl } from "../lib/mcp-url";
+import { parseGatewayMcpUrl, toMcpCapability } from "../lib/mcp-url";
 import { parseOdooPolicy } from "./validation";
 
 export type ConnectionRow = {
@@ -101,7 +101,7 @@ function configAllowsOdoo(configText: string, publicOrigin: string): boolean {
   const servers = parsed.managedMcpServers;
   return Array.isArray(servers) && servers.some((entry) => {
     if (typeof entry !== "object" || entry === null || !("url" in entry) || typeof entry.url !== "string") return false;
-    return parseGatewayMcpUrl(publicOrigin, entry.url) === "odoo";
+    return toMcpCapability(parseGatewayMcpUrl(publicOrigin, entry.url)) === "odoo";
   });
 }
 

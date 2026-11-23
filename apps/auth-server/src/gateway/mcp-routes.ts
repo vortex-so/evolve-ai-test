@@ -9,7 +9,8 @@ import {
   hasValidMcpTokenSecret,
   verifyMcpToken,
 } from "../lib/mcp-token";
-import { parseGatewayMcpUrl } from "../lib/mcp-url";
+import { parseGatewayMcpUrl, toMcpCapability } from "../lib/mcp-url";
+import { proxyCodeModeRequest } from "./code-mode-proxy";
 import { mcpErrorResponse, proxyMcpRequest } from "./proxy";
 import { connectionPolicy, getConnectionByUser } from "../byok/db";
 import { mintByokAssertion } from "../byok/identity";
@@ -31,20 +32,21 @@ function profileAllowsServer(
       entry !== null &&
       "url" in entry &&
       typeof entry.url === "string" &&
-      parseGatewayMcpUrl(publicOrigin, entry.url) === server
+      toMcpCapability(parseGatewayMcpUrl(publicOrigin, entry.url)) === toMcpCapability(server)
     );
   });
 }
 
 export async function mcpGatewayHandler(c: McpContext): Promise<Response> {
   const server = c.req.param("server") ?? "";
+  const capability = toMcpCapability(server);
   if (!/^[a-z0-9_-]{1,64}$/i.test(server)) return c.notFound();
   if (server === "odoo_test") return c.notFound();
   let odooAliases: OdooAliases | null = null;
   try {
     odooAliases = resolveOdooAliases(c.env);
   } catch {
-    if (server === "odoo") return mcpErrorResponse("mcp_gateway_unavailable", 503);
+    if (capability === "odoo") return mcpErrorResponse("mcp_gateway_unavailable", 503);
   }
   if (
     odooAliases
@@ -98,7 +100,7 @@ export async function mcpGatewayHandler(c: McpContext): Promise<Response> {
   }
 
   let trustedParameterHeaders: Record<string, string> | undefined;
-  if (server === "odoo") {
+  if (capability === "odoo") {
     if (!odooAliases) return mcpErrorResponse("mcp_gateway_unavailable", 503);
     const connection = await getConnectionByUser(c.env.DB, user.id);
     const privateKey = c.env.BYOK_ASSERTION_PRIVATE_KEY?.trim();
@@ -113,6 +115,13 @@ export async function mcpGatewayHandler(c: McpContext): Promise<Response> {
       connectionPolicy(connection);
     } catch {
       return mcpErrorResponse("connection_unavailable", 403);
+    }
+    if (server === "odoo-code") {
+      return proxyCodeModeRequest({
+        request: c.req.raw,
+        bearerToken: bearerToken!,
+        binding: c.env.ODOO_CODE_MODE,
+      });
     }
     try {
       const identity = await mintByokAssertion({

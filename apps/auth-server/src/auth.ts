@@ -27,6 +27,7 @@ export type Env = {
   ODOO_BASE_URL?: string;
   ODOO_MCP_ALIAS?: string;
   ODOO_TEST_MCP_ALIAS?: string;
+  ODOO_CODE_MODE?: Fetcher;
   BYOK_ENCRYPTION_SECRET?: string;
   BYOK_RUNTIME_TOKEN?: string;
   BYOK_ASSERTION_PRIVATE_KEY?: string;
